@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>租金最高受理基準計算機 (V18 完整版)</title>
+    <style>
+        :root {
+            --primary: #2c3e50; 
+            --accent: #2980b9;
+            --bg: #f8f9fa;
+            --success: #27ae60;
+            --warning: #d35400;
+            --danger: #c0392b;
+        }
+        body { font-family: "Microsoft JhengHei", Arial, sans-serif; background: var(--bg); padding: 20px; color: #333; }
+        .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        
+        h1 { text-align: center; color: var(--primary); margin-bottom: 5px; }
+        .subtitle { text-align: center; color: #666; font-size: 0.9em; margin-bottom: 25px; }
+        
+        .data-note { 
+            background: #e8f6f3; 
+            color: #16a085; 
+            padding: 15px; 
+            border-radius: 6px; 
+            border-left: 5px solid #1abc9c; 
+            margin-bottom: 20px; 
+            font-size: 0.95em;
+        }
+
+        .section { margin-bottom: 25px; padding: 20px; border: 1px solid #eee; border-radius: 8px; background: #fff; }
+        .section-title { font-weight: bold; color: var(--accent); margin-bottom: 15px; display: block; border-bottom: 2px solid var(--accent); padding-bottom: 5px; }
+        
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .full-width { grid-column: span 2; }
+        
+        .form-group label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .form-group input:not([type="checkbox"]), .form-group select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 16px; }
+        .hint { font-size: 0.85em; color: #7f8c8d; margin-top: 4px; }
+
+        /* Checkbox Area */
+        .checkbox-group { display: flex; flex-wrap: wrap; gap: 15px; background: #fdfdfd; padding: 10px; border: 1px solid #eee; border-radius: 4px; }
+        .checkbox-group label { display: flex; align-items: center; cursor: pointer; }
+        .checkbox-group input { margin-right: 6px; }
+        .equip-summary { margin-top: 8px; font-weight: bold; color: var(--accent); font-size: 0.9em; }
+
+        /* Status Display */
+        .pref-status { 
+            margin-top: 10px; 
+            padding: 12px; 
+            border-radius: 4px; 
+            background: #f1f2f6; 
+            border: 1px solid #ced6e0;
+            text-align: center;
+            font-weight: bold;
+            color: #2f3542;
+        }
+
+        /* Result Area */
+        #result-area { margin-top: 30px; display: none; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .result-box { padding: 25px; border-radius: 8px; border: 2px solid var(--primary); background: #fff; position: relative; }
+        .result-box.pass { border-color: var(--success); background: #f0f9f4; }
+        .result-box.fail { border-color: var(--danger); background: #fdf2f2; }
+
+        .big-number { font-size: 2.2em; font-weight: bold; color: var(--accent); margin: 5px 0; }
+        
+        .limit-alert { padding: 12px; border-radius: 5px; margin-top: 15px; font-weight: bold; border: 1px solid transparent; }
+        .limit-alert.fail { background: #fadbd8; color: #c0392b; border-color: #f5b7b1; }
+        .limit-alert.warn { background: #fdebd0; color: #d35400; border-color: #fad7a0; }
+        .limit-alert.pass { background: #d4efdf; color: #27ae60; border-color: #a9dfbf; }
+
+        .result-detail-box { margin-top: 20px; background: rgba(255,255,255,0.7); padding: 15px; border-radius: 5px; border: 1px solid #ddd; }
+        .formula-display { background: #2c3e50; color: #ecf0f1; padding: 15px; border-radius: 5px; font-family: monospace; margin-top: 15px; word-break: break-all; }
+        
+        table.detail-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9em; }
+        table.detail-table td { padding: 5px; border-bottom: 1px solid #eee; }
+        table.detail-table tr:last-child td { border-bottom: none; }
+        table.detail-table td:first-child { width: 140px; color: #7f8c8d; }
+        table.detail-table td:last-child { font-weight: bold; color: #2c3e50; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>租金最高受理基準 ($R_{max}$) 計算機 (V18)</h1>
+    <p class="subtitle">依據坪數分類對應表一上限，並支援全國區域擴充</p>
+    <div class="section">
+        <span class="section-title">1. 地區、年限與面積 (系統自動判定表一上限)</span>
+        <div class="grid">
+            <div class="form-group">
+                <label>縣市別</label>
+                <select id="city" onchange="updateDistrictSelect()">
+                    <option value="">請選擇縣市</option>
+                    <option value="Taoyuan">桃園市</option>
+                    <option value="Hsinchu_C">新竹市</option>
+                    <option value="Hsinchu_Co">新竹縣</option>
+                    <option value="Taichung">臺中市</option>
+                    <option value="Chiayi">嘉義縣市</option>
+                    <option value="Tainan" selected>臺南市</option>
+                    <option value="Kaohsiung">高雄市</option>
+                    <option value="Hualien">花蓮縣</option>
+                    <option value="Yilan">宜蘭縣</option>
+                    <option value="Others">其他縣市</option>
+
+                </select>
+            </div>
+            <div class="form-group">
+                <label>行政區域</label>
+                <select id="district" onchange="updatePref(); updateEquipmentStatus();">
+                    <option value="">請先選擇縣市</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>物件面積坪數 ($A_{area}$)</label>
+                <input type="number" id="area" step="0.01" placeholder="例如：18" oninput="updatePref(); updateEquipmentStatus();">
+                <div class="hint">≧15坪：整層；＜15坪：套房</div>
+            </div>
+
+            <div class="form-group">
+                <label>屋齡年限</label>
+                <select id="ageLimit" onchange="updatePref();">
+                    <option value="">請選擇年限</option>
+                    <option value="0-4">0 - 4 年</option>
+                    <option value="5-9">5 - 9 年</option>
+                    <option value="10-14">10 - 14 年</option>
+                    <option value="15-19">15 - 19 年</option>
+                    <option value="20-24">20 - 24 年</option>
+                    <option value="25-29">25 - 29 年</option>
+                    <option value="30-34">30 - 34 年</option>
+                    <option value="35-39">35 - 39 年</option>
+                    <option value="40+">40 年以上</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="pref-status" id="prefDisplay">
+            請輸入面積與選擇地區以顯示參考單價
+        </div>
+        <input type="hidden" id="prefValue" value="">
+    </div>
+
+    <div class="section">
+        <span class="section-title">2. 調整因子與預期租金</span>
+        <div class="grid">
+            <div class="form-group full-width">
+                <label>預期簽約月租金 ($R_{expected}$)</label>
+                <input type="number" id="rExpected" placeholder="輸入租金總額 (例如 22000)" oninput="updateEquipmentStatus()"> <div class="hint">將直接與該坪數對應的「表一上限」進行比對</div>
+            </div>
+            
+            <div class="form-group">
+                <label>區位調整率 ($\delta L$)</label>
+                <select id="deltaL">
+                    <option value="0">中下區位 (0%)</option>
+                    <option value="0.03">中上區位 (+3%)</option>
+                    <option value="0.05">優質區位 (+5%)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>裝修調整率 ($\delta D$)</label>
+                <select id="deltaD">
+                    <option value="0">無裝修 (0%)</option>
+                    <option value="0.03">簡易裝修 (+3%)</option>
+                    <option value="0.05">中等裝修 (+5%)</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="form-group full-width" style="margin-top: 20px;">
+            <label>設備調整值 ($\Delta E$) - 每項 +500 元</label>
+            <div class="checkbox-group">
+                <label><input type="checkbox" name="deltaE_item" value="500" onchange="updateEquipmentStatus()"> 冷氣</label>
+                <label><input type="checkbox" name="deltaE_item" value="500" onchange="updateEquipmentStatus()"> 洗衣機</label>
+                <label><input type="checkbox" name="deltaE_item" value="500" onchange="updateEquipmentStatus()"> 冰箱</label>
+                <label><input type="checkbox" name="deltaE_item" value="500" onchange="updateEquipmentStatus()"> 無線網路</label>
+                <label><input type="checkbox" name="deltaE_item" value="500" onchange="updateEquipmentStatus()"> 電視機</label>
+            </div>
+            <div class="equip-summary" id="equipSummary">請先輸入面積以顯示上限。</div>
+            <input type="hidden" id="deltaE" value="0">
+        </div>
+    </div>
+
+    <button onclick="calculate()">重新計算並審查</button>
+
+    <div id="result-area"></div>
+</div>
+
+<script>
+    // --- 1. 資料庫區 (CAPS & P_ref) ---
+    
+    // 表一：各縣市類型收件上限 (根據文案設定)
+    const CAPS = {
+        'Taipei': { apartment: 39000, studio: 24000 },
+        'NewTaipei': { apartment: 35000, studio: 21000 },
+        'Taoyuan': { apartment: 35000, studio: 21000 },
+        'Taichung': { apartment: 35000, studio: 21000 },
+        'Hsinchu_C': { apartment: 35000, studio: 21000 },
+        'Hsinchu_Co': { apartment: 35000, studio: 21000 },
+        'Tainan': { apartment: 29000, studio: 18000 },
+        'Kaohsiung': { apartment: 29000, studio: 18000 },
+        'Others': { apartment: 22000, studio: 14000 }, // 花蓮、宜蘭等
+        'Hualien': { apartment: 22000, studio: 14000 },
+        'Yilan': { apartment: 22000, studio: 14000 },
+        'Chiayi': { apartment: 22000, studio: 14000 }
+
+    };
+
+    // 附件一：P_ref 資料庫 (包含台中及其他區域結構)
+    // 註：NaN 代表您檔案中可能缺少的數據，請依實際檔案填入
+    const ATTACHMENT_1_DATA = {
+        'Tainan': [
+            { name: '中西區', '0-4': { apartment: 820, studio: 960 }, '5-9': { apartment: 805, studio: 945 }, '10-14': { apartment: 790, studio: 930 }, '15-19': { apartment: 770, studio: 905 }, '20-24': { apartment: 750, studio: 885 }, '25-29': { apartment: 730, studio: 860 }, '30-34': { apartment: 710, studio: 835 }, '35-39': { apartment: 680, studio: 800 }, '40+': { apartment: 650, studio: 760 } },
+            { name: '北區', '0-4': { apartment: 820, studio: 1035 }, '5-9': { apartment: 805, studio: 1015 }, '10-14': { apartment: 790, studio: 1000 }, '15-19': { apartment: 770, studio: 975 }, '20-24': { apartment: 750, studio: 950 }, '25-29': { apartment: 730, studio: 925 }, '30-34': { apartment: 710, studio: 895 }, '35-39': { apartment: 680, studio: 860 }, '40+': { apartment: 650, studio: 820 } },
+            { name: '永康區', '0-4': { apartment: 820, studio: 960 }, '5-9': { apartment: 805, studio: 945 }, '10-14': { apartment: 790, studio: 930 }, '15-19': { apartment: 770, studio: 905 }, '20-24': { apartment: 750, studio: 885 }, '25-29': { apartment: 730, studio: 860 }, '30-34': { apartment: 710, studio: 835 }, '35-39': { apartment: 680, studio: 800 }, '40+': { apartment: 650, studio: 760 } },
+            { name: '東區', '0-4': { apartment: 770, studio: 1035 }, '5-9': { apartment: 760, studio: 1015 }, '10-14': { apartment: 745, studio: 1000 }, '15-19': { apartment: 725, studio: 975 }, '20-24': { apartment: 705, studio: 950 }, '25-29': { apartment: 685, studio: 925 }, '30-34': { apartment: 670, studio: 895 }, '35-39': { apartment: 640, studio: 860 }, '40+': { apartment: 610, studio: 820 } },
+            { name: '安平區', '0-4': { apartment: 745, studio: 1020 }, '5-9': { apartment: 735, studio: 1005 }, '10-14': { apartment: 720, studio: 990 }, '15-19': { apartment: 705, studio: 965 }, '20-24': { apartment: 685, studio: 940 }, '25-29': { apartment: 665, studio: 910 }, '30-34': { apartment: 645, studio: 885 }, '35-39': { apartment: 620, studio: 850 }, '40+': { apartment: 590, studio: 810 } },
+            { name: '安南區', '0-4': { apartment: 720, studio: 855 }, '5-9': { apartment: 710, studio: 840 }, '10-14': { apartment: 700, studio: 825 }, '15-19': { apartment: 680, studio: 805 }, '20-24': { apartment: 660, studio: 785 }, '25-29': { apartment: 645, studio: 760 }, '30-34': { apartment: 625, studio: 740 }, '35-39': { apartment: 600, studio: 710 }, '40+': { apartment: 570, studio: 675 } },
+            { name: '新市區', '0-4': { apartment: 700, studio: 855 }, '5-9': { apartment: 685, studio: 840 }, '10-14': { apartment: 675, studio: 825 }, '15-19': { apartment: 660, studio: 805 }, '20-24': { apartment: 640, studio: 785 }, '25-29': { apartment: 625, studio: 760 }, '30-34': { apartment: 605, studio: 740 }, '35-39': { apartment: 580, studio: 710 }, '40+': { apartment: 555, studio: 675 } },
+            { name: '仁德區', '0-4': { apartment: 685, studio: 940 }, '5-9': { apartment: 675, studio: 925 }, '10-14': { apartment: 665, studio: 905 }, '15-19': { apartment: 645, studio: 885 }, '20-24': { apartment: 630, studio: 860 }, '25-29': { apartment: 610, studio: 835 }, '30-34': { apartment: 595, studio: 815 }, '35-39': { apartment: 570, studio: 780 }, '40+': { apartment: 545, studio: 745 } },
+            { name: '南區', '0-4': { apartment: 685, studio: 940 }, '5-9': { apartment: 675, studio: 925 }, '10-14': { apartment: 665, studio: 905 }, '15-19': { apartment: 645, studio: 885 }, '20-24': { apartment: 630, studio: 860 }, '25-29': { apartment: 610, studio: 835 }, '30-34': { apartment: 595, studio: 815 }, '35-39': { apartment: 570, studio: 780 }, '40+': { apartment: 545, studio: 745 } },
+            { name: '善化區', '0-4': { apartment: 685, studio: 940 }, '5-9': { apartment: 675, studio: 925 }, '10-14': { apartment: 665, studio: 905 }, '15-19': { apartment: 645, studio: 885 }, '20-24': { apartment: 630, studio: 860 }, '25-29': { apartment: 610, studio: 835 }, '30-34': { apartment: 595, studio: 815 }, '35-39': { apartment: 570, studio: 780 }, '40+': { apartment: 545, studio: 745 } },
+            { name: '安定區', '0-4': { apartment: 600, studio: 615 }, '5-9': { apartment: 590, studio: 605 }, '10-14': { apartment: 580, studio: 595 }, '15-19': { apartment: 565, studio: 580 }, '20-24': { apartment: 550, studio: 565 }, '25-29': { apartment: 535, studio: 550 }, '30-34': { apartment: 520, studio: 535 }, '35-39': { apartment: 500, studio: 510 }, '40+': { apartment: 475, studio: 485 } },
+            { name: '新化區', '0-4': { apartment: 600, studio: 615 }, '5-9': { apartment: 590, studio: 605 }, '10-14': { apartment: 580, studio: 595 }, '15-19': { apartment: 565, studio: 580 }, '20-24': { apartment: 550, studio: 565 }, '25-29': { apartment: 535, studio: 550 }, '30-34': { apartment: 520, studio: 535 }, '35-39': { apartment: 500, studio: 510 }, '40+': { apartment: 475, studio: 485 } },
+            { name: '歸仁區', '0-4': { apartment: 600, studio: 855 }, '5-9': { apartment: 590, studio: 840 }, '10-14': { apartment: 580, studio: 825 }, '15-19': { apartment: 565, studio: 805 }, '20-24': { apartment: 550, studio: 785 }, '25-29': { apartment: 535, studio: 760 }, '30-34': { apartment: 520, studio: 740 }, '35-39': { apartment: 500, studio: 710 }, '40+': { apartment: 475, studio: 675 } },
+            { name: '新營區', '0-4': { apartment: 495, studio: 760 }, '5-9': { apartment: 485, studio: 745 }, '10-14': { apartment: 480, studio: 735 }, '15-19': { apartment: 465, studio: 715 }, '20-24': { apartment: 455, studio: 695 }, '25-29': { apartment: 440, studio: 675 }, '30-34': { apartment: 430, studio: 660 }, '35-39': { apartment: 410, studio: 630 }, '40+': { apartment: 390, studio: 600 } },
+            { name: '佳里區', '0-4': { apartment: 480, studio: 495 }, '5-9': { apartment: 475, studio: 485 }, '10-14': { apartment: 465, studio: 480 }, '15-19': { apartment: 455, studio: 465 }, '20-24': { apartment: 445, studio: 455 }, '25-29': { apartment: 430, studio: 440 }, '30-34': { apartment: 420, studio: 430 }, '35-39': { apartment: 400, studio: 410 }, '40+': { apartment: 380, studio: 390 } },
+            { name: '六甲區', '0-4': { apartment: 480, studio: 495 }, '5-9': { apartment: 475, studio: 485 }, '10-14': { apartment: 465, studio: 480 }, '15-19': { apartment: 455, studio: 465 }, '20-24': { apartment: 445, studio: 455 }, '25-29': { apartment: 430, studio: 440 }, '30-34': { apartment: 420, studio: 430 }, '35-39': { apartment: 400, studio: 410 }, '40+': { apartment: 380, studio: 390 } },
+            { name: '關廟區', '0-4': { apartment: 480, studio: 495 }, '5-9': { apartment: 475, studio: 485 }, '10-14': { apartment: 465, studio: 480 }, '15-19': { apartment: 455, studio: 465 }, '20-24': { apartment: 445, studio: 455 }, '25-29': { apartment: 430, studio: 440 }, '30-34': { apartment: 420, studio: 430 }, '35-39': { apartment: 400, studio: 410 }, '40+': { apartment: 380, studio: 390 } },
+            { name: '麻豆區', '0-4': { apartment: 480, studio: 565 }, '5-9': { apartment: 475, studio: 555 }, '10-14': { apartment: 465, studio: 550 }, '15-19': { apartment: 455, studio: 535 }, '20-24': { apartment: 445, studio: 520 }, '25-29': { apartment: 430, studio: 505 }, '30-34': { apartment: 420, studio: 490 }, '35-39': { apartment: 400, studio: 470 }, '40+': { apartment: 380, studio: 450 } },
+            { name: '西港區', '0-4': { apartment: 445, studio: 495 }, '5-9': { apartment: 440, studio: 485 }, '10-14': { apartment: 430, studio: 480 }, '15-19': { apartment: 420, studio: 465 }, '20-24': { apartment: 410, studio: 455 }, '25-29': { apartment: 400, studio: 440 }, '30-34': { apartment: 385, studio: 430 }, '35-39': { apartment: 370, studio: 410 }, '40+': { apartment: 355, studio: 390 } },
+            { name: '下營區', '0-4': { apartment: 420, studio: 470 }, '5-9': { apartment: 415, studio: 465 }, '10-14': { apartment: 410, studio: 455 }, '15-19': { apartment: 400, studio: 445 }, '20-24': { apartment: 390, studio: 430 }, '25-29': { apartment: 375, studio: 420 }, '30-34': { apartment: 365, studio: 410 }, '35-39': { apartment: 350, studio: 390 }, '40+': { apartment: 335, studio: 375 } },
+            { name: '學甲區', '0-4': { apartment: 420, studio: 565 }, '5-9': { apartment: 415, studio: 555 }, '10-14': { apartment: 410, studio: 550 }, '15-19': { apartment: 400, studio: 535 }, '20-24': { apartment: 390, studio: 520 }, '25-29': { apartment: 375, studio: 505 }, '30-34': { apartment: 365, studio: 490 }, '35-39': { apartment: 350, studio: 470 }, '40+': { apartment: 335, studio: 450 } },
+            { name: '七股區', '0-4': { apartment: 400, studio: 470 }, '5-9': { apartment: 390, studio: 465 }, '10-14': { apartment: 385, studio: 455 }, '15-19': { apartment: 375, studio: 445 }, '20-24': { apartment: 365, studio: 430 }, '25-29': { apartment: 355, studio: 420 }, '30-34': { apartment: 345, studio: 410 }, '35-39': { apartment: 330, studio: 390 }, '40+': { apartment: 315, studio: 375 } },
+            { name: '大內區', '0-4': { apartment: 400, studio: 470 }, '5-9': { apartment: 390, studio: 465 }, '10-14': { apartment: 385, studio: 455 }, '15-19': { apartment: 375, studio: 445 }, '20-24': { apartment: 365, studio: 430 }, '25-29': { apartment: 355, studio: 420 }, '30-34': { apartment: 345, studio: 410 }, '35-39': { apartment: 330, studio: 390 }, '40+': { apartment: 315, studio: 375 } },
+            { name: '官田區', '0-4': { apartment: 400, studio: 470 }, '5-9': { apartment: 390, studio: 465 }, '10-14': { apartment: 385, studio: 455 }, '15-19': { apartment: 375, studio: 445 }, '20-24': { apartment: 365, studio: 430 }, '25-29': { apartment: 355, studio: 420 }, '30-34': { apartment: 345, studio: 410 }, '35-39': { apartment: 330, studio: 390 }, '40+': { apartment: 315, studio: 375 } },
+            { name: '山上區', '0-4': { apartment: 400, studio: 470 }, '5-9': { apartment: 390, studio: 465 }, '10-14': { apartment: 385, studio: 455 }, '15-19': { apartment: 375, studio: 445 }, '20-24': { apartment: 365, studio: 430 }, '25-29': { apartment: 355, studio: 420 }, '30-34': { apartment: 345, studio: 410 }, '35-39': { apartment: 330, studio: 390 }, '40+': { apartment: 315, studio: 375 } },
+            { name: '後壁區', '0-4': { apartment: 400, studio: 470 }, '5-9': { apartment: 390, studio: 465 }, '10-14': { apartment: 385, studio: 455 }, '15-19': { apartment: 375, studio: 445 }, '20-24': { apartment: 365, studio: 430 }, '25-29': { apartment: 355, studio: 420 }, '30-34': { apartment: 345, studio: 410 }, '35-39': { apartment: 330, studio: 390 }, '40+': { apartment: 315, studio: 375 } },
+            { name: '東山區', '0-4': { apartment: 400, studio: 470 }, '5-9': { apartment: 390, studio: 465 }, '10-14': { apartment: 385, studio: 455 }, '15-19': { apartment: 375, studio: 445 }, '20-24': { apartment: 365, studio: 430 }, '25-29': { apartment: 355, studio: 420 }, '30-34': { apartment: 345, studio: 410 }, '35-39': { apartment: 330, studio: 390 }, '40+': { apartment: 315, studio: 375 } },
+            { name: '柳營區', '0-4': { apartment: 400, studio: 470 }, '5-9': { apartment: 390, studio: 465 }, '10-14': { apartment: 385, studio: 455 }, '15-19': { apartment: 375, studio: 445 }, '20-24': { apartment: 365, studio: 430 }, '25-29': { apartment: 355, studio: 420 }, '30-34': { apartment: 345, studio: 410 }, '35-39': { apartment: 330, studio: 390 }, '40+': { apartment: 315, studio: 375 } },
+            { name: '楠西區', '0-4': { apartment: 400, studio: 470 }, '5-9': { apartment: 390, studio: 465 }, '10-14': { apartment: 385, studio: 455 }, '15-19': { apartment: 375, studio: 445 }, '20-24': { apartment: 365, studio: 430 }, '25-29': { apartment: 355, studio: 420 }, '30-34': { apartment: 345, studio: 410 }, '35-39': { apartment: 330, studio: 390 }, '40+': { apartment: 315, studio: 375 } },
+            { name: '玉井區', '0-4': { apartment: 400, studio: 470 }, '5-9': { apartment: 390, studio: 465 }, '10-14': { apartment: 385, studio: 455 }, '15-19': { apartment: 375, studio: 445 }, '20-24': { apartment: 365, studio: 430 }, '25-29': { apartment: 355, studio: 420 }, '30-34': { apartment: 345, studio: 410 }, '35-39': { apartment: 330, studio: 390 }, '40+': { apartment: 315, studio: 375 } },
+            { name: '白河區', '0-4': { apartment: 400, studio: 470 }, '5-9': { apartment: 390, studio: 465 }, '10-14': { apartment: 385, studio: 455 }, '15-19': { apartment: 375, studio: 445 }, '20-24': { apartment: 365, studio: 430 }, '25-29': { apartment: 355, studio: 420 }, '30-34': { apartment: 345, studio: 410 }, '35-39': { apartment: 330, studio: 390 }, '40+': { apartment: 315, studio: 375 } },
+            { name: '鹽水區', '0-4': { apartment: 400, studio: 565 }, '5-9': { apartment: 390, studio: 555 }, '10-14': { apartment: 385, studio: 550 }, '15-19': { apartment: 375, studio: 535 }, '20-24': { apartment: 365, studio: 520 }, '25-29': { apartment: 355, studio: 505 }, '30-34': { apartment: 345, studio: 490 }, '35-39': { apartment: 330, studio: 470 }, '40+': { apartment: 315, studio: 450 } },
+            { name: '其他', '0-4': { apartment: 375, studio: 385 }, '5-9': { apartment: 370, studio: 380 }, '10-14': { apartment: 360, studio: 375 }, '15-19': { apartment: 355, studio: 365 }, '20-24': { apartment: 345, studio: 355 }, '25-29': { apartment: 335, studio: 345 }, '30-34': { apartment: 325, studio: 335 }, '35-39': { apartment: 310, studio: 320 }, '40+': { apartment: 295, studio: 305 } }
+        ],
+        'Taichung': [
+            { name: '西屯區', '0-4': { apartment: 940, studio: 1120 }, '5-9': { apartment: 925, studio: 1100 }, '10-14': { apartment: 905, studio: 1080 }, '15-19': { apartment: 885, studio: 1055 }, '20-24': { apartment: 860, studio: 1025 }, '25-29': { apartment: 835, studio: 1000 }, '30-34': { apartment: 815, studio: 970 }, '35-39': { apartment: 780, studio: 930 }, '40+': { apartment: 745, studio: 885 } },
+            { name: '北屯區', '0-4': { apartment: 900, studio: 1060 }, '5-9': { apartment: 885, studio: 1040 }, '10-14': { apartment: 870, studio: 1025 }, '15-19': { apartment: 850, studio: 995 }, '20-24': { apartment: 830, studio: 970 }, '25-29': { apartment: 805, studio: 945 }, '30-34': { apartment: 780, studio: 920 }, '35-39': { apartment: 750, studio: 880 }, '40+': { apartment: 715, studio: 840 } },
+            { name: '南屯區', '0-4': { apartment: 900, studio: 1060 }, '5-9': { apartment: 885, studio: 1040 }, '10-14': { apartment: 870, studio: 1025 }, '15-19': { apartment: 850, studio: 995 }, '20-24': { apartment: 830, studio: 970 }, '25-29': { apartment: 805, studio: 945 }, '30-34': { apartment: 780, studio: 920 }, '35-39': { apartment: 750, studio: 880 }, '40+': { apartment: 715, studio: 840 } },
+
+],
+        'Chiayi': [
+            { name: '嘉義市', '0-4': { apartment: 600, studio: 820 }, '5-9': { apartment: 590, studio: 805 }, '10-14': { apartment: 580, studio: 790 }, '15-19': { apartment: 565, studio: 770 }, '20-24': { apartment: 550, studio: 750 }, '25-29': { apartment: 535, studio: 730 }, '30-34': { apartment: 520, studio: 710 }, '35-39': { apartment: 500, studio: 680 }, '40+': { apartment: 475, studio: 650 } }, 
+            { name: '太保市', '0-4': { apartment: 530, studio: 805 }, '5-9': { apartment: 520, studio: 795 }, '10-14': { apartment: 515, studio: 780 }, '15-19': { apartment: 500, studio: 760 }, '20-24': { apartment: 485, studio: 740 }, '25-29': { apartment: 475, studio: 720 }, '30-34': { apartment: 460, studio: 700 }, '35-39': { apartment: 440, studio: 670 }, '40+': { apartment: 420, studio: 640 } }, 
+            { name: '朴子市', '0-4': { apartment: 480, studio: 720 }, '5-9': { apartment: 475, studio: 710 }, '10-14': { apartment: 465, studio: 700 }, '15-19': { apartment: 455, studio: 680 }, '20-24': { apartment: 445, studio: 660 }, '25-29': { apartment: 430, studio: 645 }, '30-34': { apartment: 420, studio: 625 }, '35-39': { apartment: 400, studio: 600 }, '40+': { apartment: 380, studio: 570 } }, 
+            { name: '民雄鄉', '0-4': { apartment: 480, studio: 530 }, '5-9': { apartment: 475, studio: 520 }, '10-14': { apartment: 465, studio: 515 }, '15-19': { apartment: 455, studio: 500 }, '20-24': { apartment: 445, studio: 485 }, '25-29': { apartment: 430, studio: 475 }, '30-34': { apartment: 420, studio: 460 }, '35-39': { apartment: 400, studio: 440 }, '40+': { apartment: 380, studio: 420 } }, 
+            { name: '中埔鄉', '0-4': { apartment: 495, studio: 530 }, '5-9': { apartment: 485, studio: 520 }, '10-14': { apartment: 480, studio: 515 }, '15-19': { apartment: 465, studio: 500 }, '20-24': { apartment: 455, studio: 485 }, '25-29': { apartment: 440, studio: 475 }, '30-34': { apartment: 430, studio: 460 }, '35-39': { apartment: 410, studio: 440 }, '40+': { apartment: 390, studio: 420 } }, 
+            { name: '大林鎮', '0-4': { apartment: 480, studio: 530 }, '5-9': { apartment: 475, studio: 520 }, '10-14': { apartment: 465, studio: 515 }, '15-19': { apartment: 455, studio: 500 }, '20-24': { apartment: 445, studio: 485 }, '25-29': { apartment: 430, studio: 475 }, '30-34': { apartment: 420, studio: 460 }, '35-39': { apartment: 400, studio: 440 }, '40+': { apartment: 380, studio: 420 } }, 
+            { name: '番路鄉', '0-4': { apartment: 400, studio: 530 }, '5-9': { apartment: 390, studio: 520 }, '10-14': { apartment: 385, studio: 515 }, '15-19': { apartment: 375, studio: 500 }, '20-24': { apartment: 365, studio: 485 }, '25-29': { apartment: 355, studio: 475 }, '30-34': { apartment: 345, studio: 460 }, '35-39': { apartment: 330, studio: 440 }, '40+': { apartment: 315, studio: 420 } }, 
+            { name: '義竹鄉', '0-4': { apartment: 400, studio: 420 }, '5-9': { apartment: 390, studio: 415 }, '10-14': { apartment: 385, studio: 410 }, '15-19': { apartment: 375, studio: 400 }, '20-24': { apartment: 365, studio: 390 }, '25-29': { apartment: 355, studio: 375 }, '30-34': { apartment: 345, studio: 365 }, '35-39': { apartment: 330, studio: 350 }, '40+': { apartment: 315, studio: 335 } }, 
+            { name: '六腳鄉', '0-4': { apartment: 400, studio: 420 }, '5-9': { apartment: 390, studio: 415 }, '10-14': { apartment: 385, studio: 410 }, '15-19': { apartment: 375, studio: 400 }, '20-24': { apartment: 365, studio: 390 }, '25-29': { apartment: 355, studio: 375 }, '30-34': { apartment: 345, studio: 365 }, '35-39': { apartment: 330, studio: 350 }, '40+': { apartment: 315, studio: 335 } }, 
+            { name: '布袋鎮', '0-4': { apartment: 400, studio: 420 }, '5-9': { apartment: 390, studio: 415 }, '10-14': { apartment: 385, studio: 410 }, '15-19': { apartment: 375, studio: 400 }, '20-24': { apartment: 365, studio: 390 }, '25-29': { apartment: 355, studio: 375 }, '30-34': { apartment: 345, studio: 365 }, '35-39': { apartment: 330, studio: 350 }, '40+': { apartment: 315, studio: 335 } }, 
+            { name: '新港鄉', '0-4': { apartment: 400, studio: 420 }, '5-9': { apartment: 390, studio: 415 }, '10-14': { apartment: 385, studio: 410 }, '15-19': { apartment: 375, studio: 400 }, '20-24': { apartment: 365, studio: 390 }, '25-29': { apartment: 355, studio: 375 }, '30-34': { apartment: 345, studio: 365 }, '35-39': { apartment: 330, studio: 350 }, '40+': { apartment: 315, studio: 335 } }, 
+            { name: '梅山鄉', '0-4': { apartment: 400, studio: 420 }, '5-9': { apartment: 390, studio: 415 }, '10-14': { apartment: 385, studio: 410 }, '15-19': { apartment: 375, studio: 400 }, '20-24': { apartment: 365, studio: 390 }, '25-29': { apartment: 355, studio: 375 }, '30-34': { apartment: 345, studio: 365 }, '35-39': { apartment: 330, studio: 350 }, '40+': { apartment: 315, studio: 335 } }, 
+            { name: '水上鄉', '0-4': { apartment: 400, studio: 420 }, '5-9': { apartment: 390, studio: 415 }, '10-14': { apartment: 385, studio: 410 }, '15-19': { apartment: 375, studio: 400 }, '20-24': { apartment: 365, studio: 390 }, '25-29': { apartment: 355, studio: 375 }, '30-34': { apartment: 345, studio: 365 }, '35-39': { apartment: 330, studio: 350 }, '40+': { apartment: 315, studio: 335 } }, 
+            { name: '溪口鄉', '0-4': { apartment: 400, studio: 420 }, '5-9': { apartment: 390, studio: 415 }, '10-14': { apartment: 385, studio: 410 }, '15-19': { apartment: 375, studio: 400 }, '20-24': { apartment: 365, studio: 390 }, '25-29': { apartment: 355, studio: 375 }, '30-34': { apartment: 345, studio: 365 }, '35-39': { apartment: 330, studio: 350 }, '40+': { apartment: 315, studio: 335 } }, 
+            { name: '竹崎鄉', '0-4': { apartment: 410, studio: 420 }, '5-9': { apartment: 405, studio: 415 }, '10-14': { apartment: 395, studio: 410 }, '15-19': { apartment: 385, studio: 400 }, '20-24': { apartment: 375, studio: 390 }, '25-29': { apartment: 365, studio: 375 }, '30-34': { apartment: 355, studio: 365 }, '35-39': { apartment: 340, studio: 350 }, '40+': { apartment: 325, studio: 335 } }, 
+
+        ],
+        'Taipei': [
+            { name: '大安區', '0-4': { apartment: 1725, studio: 1725 }, '5-9': { apartment: 1715, studio: 1715 }, '10-14': { apartment: 1695, studio: 1695 }, '15-19': { apartment: 1670, studio: 1670 }, '20-24': { apartment: 1640, studio: 1640 }, '25-29': { apartment: 1605, studio: 1605 }, '30-34': { apartment: 1575, studio: 1575 }, '35-39': { apartment: 1530, studio: 1530 }, '40+': { apartment: 1500, studio: 1500 } }, 
+        ],
+        'Hualien': [
+            { name: '花蓮市', '0-4': { apartment: 640, studio: 780 }, '5-9': { apartment: 630, studio: 770 }, '10-14': { apartment: 615, studio: 755 }, '15-19': { apartment: 600, studio: 735 }, '20-24': { apartment: 585, studio: 720 }, '25-29': { apartment: 570, studio: 700 }, '30-34': { apartment: 555, studio: 680 }, '35-39': { apartment: 530, studio: 650 }, '40+': { apartment: 505, studio: 620 } },
+        ],
+        'Yilan': [
+            { name: '宜蘭市', '0-4': { apartment: 600, studio: 780 }, '5-9': { apartment: 590, studio: 760 }, '10-14': { apartment: 580, studio: 745 }, '15-19': { apartment: 565, studio: 730 }, '20-24': { apartment: 550, studio: 710 }, '25-29': { apartment: 535, studio: 695 }, '30-34': { apartment: 520, studio: 675 }, '35-39': { apartment: 500, studio: 650 }, '40+': { apartment: 475, studio: 630 } }
+        ],
+        'NewTaipei': [ { name: '板橋區', '0-4': { apartment: 1300, studio: 1500 }, '40+': { apartment: 1000, studio: 1200 } } ],
+        'Taoyuan': [ { name: '桃園區', '0-4': { apartment: 780, studio: 950 }, '40+': { apartment: 620, studio: 750 } } ],
+        'Kaohsiung': [ { name: '左營區', '0-4': { apartment: 800, studio: 950 }, '40+': { apartment: 700, studio: 850 } } ],
+        'Hsinchu_C': [ { name: '東區', '0-4': { apartment: 900, studio: 1100 }, '40+': { apartment: 750, studio: 900 } } ],
+        'Hsinchu_Co': [ { name: '竹北市', '0-4': { apartment: 850, studio: 1050 }, '40+': { apartment: 700, studio: 850 } } ],
+    };
+
+    // --- UI 與 邏輯 ---
+
+    window.onload = updateDistrictSelect;
+
+    function updateDistrictSelect() {
+        const cityKey = document.getElementById('city').value;
+        const districtSelect = document.getElementById('district');
+        districtSelect.innerHTML = '<option value="">請選擇行政區</option>';
+        resetPrefDisplay();
+
+        if (cityKey && ATTACHMENT_1_DATA[cityKey]) {
+            ATTACHMENT_1_DATA[cityKey].forEach(district => {
+                let option = document.createElement('option');
+                option.value = district.name;
+                option.text = district.name;
+                districtSelect.appendChild(option);
+            });
+        }
+        updatePref(); 
+    }
+
+    function resetPrefDisplay() {
+        document.getElementById('prefDisplay').innerText = "請輸入面積與選擇地區以顯示參考單價";
+        document.getElementById('prefDisplay').style.background = "#f1f2f6";
+        document.getElementById('prefDisplay').style.color = "#2f3542";
+        document.getElementById('prefValue').value = "";
+    }
+
+    function updatePref() {
+        const cityKey = document.getElementById('city').value;
+        const districtName = document.getElementById('district').value;
+        const area = parseFloat(document.getElementById('area').value);
+        const ageLimit = document.getElementById('ageLimit').value; 
+        
+        const prefDisplay = document.getElementById('prefDisplay');
+        const prefInput = document.getElementById('prefValue');
+
+        if (!cityKey || !districtName || isNaN(area) || area <= 0 || !ageLimit) {
+            resetPrefDisplay();
+            updateEquipmentStatus();
+            return;
+        }
+
+        const districtData = ATTACHMENT_1_DATA[cityKey].find(d => d.name === districtName);
+        
+        if (districtData) {
+            // 這裡顯示的 P_ref 是基於使用者的「坪數判定」結果
+            const type = area >= 15 ? 'apartment' : 'studio';
+            const typeName = type === 'apartment' ? '整層（戶）' : '獨立套房';
+            const ageData = districtData[ageLimit];
+
+            if (ageData && ageData[type] !== undefined && !isNaN(ageData[type])) {
+                const lookupValue = ageData[type];
+                prefInput.value = lookupValue;
+                
+                // Point 1: 顯示條件判定與單價
+                prefDisplay.innerHTML = `
+                    條件判定：<span style="color:var(--accent);">${ageLimit}</span> | 
+                    <span style="color:var(--accent);">${typeName}</span> ($A_{area} ${type === 'apartment' ? '≧' : '<'} 15$)<br>
+                    該區租金參考單價 ($P_{ref}$)：<span style="color:var(--success); font-size:1.2em;">${lookupValue} 元/坪</span>
+                `;
+                prefDisplay.style.background = "#e8f6f3";
+                prefDisplay.style.color = "#16a085";
+            } else {
+                prefInput.value = "";
+                prefDisplay.innerHTML = `<span style="color:var(--danger);">❌ 資料庫缺失：${districtName} / ${ageLimit} / ${typeName}</span>`;
+            }
+        }
+        updateEquipmentStatus(); 
+    }
+    
+    function updateEquipmentStatus() {
+        const area = parseFloat(document.getElementById('area').value);
+        const equipSummary = document.getElementById('equipSummary');
+        const deltaEInput = document.getElementById('deltaE');
+        
+        if (isNaN(area) || area <= 0) {
+            equipSummary.innerHTML = '請先輸入物件面積 (坪數)';
+            deltaEInput.value = 0;
+            return;
+        }
+
+        const type = area >= 15 ? 'apartment' : 'studio';
+        const typeName = type === 'apartment' ? '整層（戶）' : '獨立套房';
+        const equipLimit = type === 'apartment' ? 2000 : 1000;
+        const maxItems = type === 'apartment' ? 4 : 2;
+        const itemValue = 500;
+        
+        const checkboxes = document.querySelectorAll('input[name="deltaE_item"]:checked');
+        const checkedCount = checkboxes.length;
+        
+        // 設備超額警告彈窗
+        if (checkedCount > maxItems) {
+            alert(`警告：物件為【${typeName}】，設備最多累計 ${maxItems} 項 (上限 ${equipLimit} 元)。\n目前勾選 ${checkedCount} 項，請修正。`);
+            
+            // 雖然超額，計算上仍強制回歸上限
+            deltaEInput.value = maxItems * itemValue;
+            equipSummary.innerHTML = `<span style="color:var(--danger)">已超過 ${maxItems} 項限制，計算值鎖定為 ${maxItems * itemValue} 元。</span>`;
+        } else {
+            deltaEInput.value = checkedCount * itemValue;
+            equipSummary.innerHTML = `${typeName} (上限 ${equipLimit}元)：已選 ${checkedCount} 項，共 ${deltaEInput.value} 元`;
+        }
+    }
+
+    // --- 核心計算 ---
+
+    function calculate() {
+        // Point 2: 每次點擊重新抓取 DOM 值，確保無殘留
+        const city = document.getElementById('city').value;
+        const district = document.getElementById('district').value;
+        const area = parseFloat(document.getElementById('area').value);
+        const ageLimit = document.getElementById('ageLimit').value;
+        const pref = parseFloat(document.getElementById('prefValue').value);
+        const deltaL = parseFloat(document.getElementById('deltaL').value);
+        const deltaD = parseFloat(document.getElementById('deltaD').value);
+        const deltaE = parseFloat(document.getElementById('deltaE').value);
+        const rExpected = parseFloat(document.getElementById('rExpected').value);
+
+        if (!city || !district || isNaN(pref) || isNaN(area) || area <= 0 || !ageLimit || isNaN(rExpected)) {
+            alert("請確實填寫所有欄位（含面積、預期租金、並確認 P_ref 已載入）");
+            return;
+        }
+
+        // Point 3: 嚴格執行表一比對邏輯
+        // A. 確定「主要類型」(Primary Type) - 用於比對預期租金
+        const primaryType = area >= 15 ? 'apartment' : 'studio';
+        const primaryTypeName = primaryType === 'apartment' ? '整層（戶）' : '獨立套房';
+        
+        // B. 取得主要類型的表一上限
+        let primaryCap = 999999;
+        if (CAPS[city] && CAPS[city][primaryType]) {
+            primaryCap = CAPS[city][primaryType];
+        } else {
+            // 若為其他未定義縣市，預設用 Others
+            primaryCap = CAPS['Others'][primaryType]; 
+        }
+
+        // C. 計算 $R_{max}$ (包含彈性認定)
+        let scenarios = [];
+        // 情境1: 原始類型
+        scenarios.push({ type: primaryType, pref: pref, note: `面積 (${area}坪) 判定為 ${primaryTypeName}` });
+
+        // 情境2: 彈性認定 (Rule 9)
+        const alternateType = primaryType === 'apartment' ? 'studio' : 'apartment';
+        const districtData = ATTACHMENT_1_DATA[city].find(d => d.name === district);
+        const ageData = districtData ? districtData[ageLimit] : null;
+        
+        // 只有當彈性類型的 P_ref 存在時才加入比較
+        if (ageData && ageData[alternateType] !== undefined && !isNaN(ageData[alternateType])) {
+            scenarios.push({ 
+                type: alternateType, 
+                pref: ageData[alternateType], 
+                note: `彈性認定 (採用 ${alternateType === 'apartment' ? '整層' : '套房'} 標準)` 
+            });
+        }
+
+        let bestResult = null;
+        let maxFinalRmax = -1;
+
+        scenarios.forEach(sc => {
+            const res = runCalculation(city, sc.type, area, sc.pref, deltaL, deltaD, deltaE);
+            res.note = sc.note;
+            if (res.finalRmax > maxFinalRmax) {
+                maxFinalRmax = res.finalRmax;
+                bestResult = res;
+            }
+        });
+
+        // D. 渲染結果
+        renderResult(bestResult, rExpected, primaryCap, primaryTypeName);
+    }
+
+    function runCalculation(cityKey, type, area, pref, dL, dD, inputE) {
+        // 設備上限
+        const equipLimit = type === 'apartment' ? 2000 : 1000;
+        const validDeltaE = Math.min(inputE, equipLimit);
+
+        // 表一上限 (針對此情境的類型)
+        let tableCap = 999999;
+        if (CAPS[cityKey] && CAPS[cityKey][type]) {
+            tableCap = CAPS[cityKey][type];
+        } else {
+            tableCap = CAPS['Others'][type];
+        }
+
+        // 公式運算
+        const formulaVal = Math.round( (pref * (1 + dL + dD) * area) + validDeltaE );
+        
+        // 取小值
+        const finalRmax = Math.min(formulaVal, tableCap);
+
+        return {
+            type: type,
+            typeName: type === 'apartment' ? '整層（戶）' : '獨立套房',
+            pref: pref,
+            formulaVal: formulaVal,
+            tableCap: tableCap,
+            finalRmax: finalRmax,
+            validE: validDeltaE
+        };
+    }
+
+    function renderResult(res, rExpected, primaryCap, primaryTypeName) {
+        const area = document.getElementById('result-area');
+        area.style.display = 'block'; // Point 2: 確保顯示區重繪
+        
+        // 判斷預期租金
+        const isExpectedPassCap = rExpected <= primaryCap;
+        const isExpectedPassRmax = rExpected <= res.finalRmax;
+
+        let statusClass = '';
+        let statusTitle = '';
+        let statusMsg = '';
+
+        if (!isExpectedPassCap) {
+            statusClass = 'fail';
+            statusTitle = '❌ 不予收件 (超過表一上限)';
+            statusMsg = `預期租金 <strong>${rExpected}</strong> 元已超過 ${primaryTypeName} 之表一上限 <strong>${primaryCap}</strong> 元。`;
+        } else if (!isExpectedPassRmax) {
+            statusClass = 'fail'; // 改為 fail 紅色警告，因為雖然可收件但超過 Rmax
+            statusTitle = '⚠️ 可收件但需調降 (超過試算結果)';
+            statusMsg = `預期租金 <strong>${rExpected}</strong> 元符合表一上限，但超過公式試算結果 ($R_{max}$) <strong>${res.finalRmax}</strong> 元。`;
+        } else {
+            statusClass = 'pass';
+            statusTitle = '✅ 符合標準';
+            statusMsg = `預期租金 <strong>${rExpected}</strong> 元完全符合表一上限與 $R_{max}$ 試算結果。`;
+        }
+
+        area.innerHTML = `
+            <div class="result-box ${statusClass}">
+                <h2 style="margin-top:0">${statusTitle}</h2>
+                <div style="font-size:1.1em; margin-bottom:10px;">${statusMsg}</div>
+                
+                <hr style="border-top:1px solid rgba(0,0,0,0.1);">
+                
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <div style="font-size:0.9em; color:#666;">試算最高受理基準 ($R_{max}$)</div>
+                        <div class="big-number">${res.finalRmax} <span style="font-size:0.5em; color:#666;">元/月</span></div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div style="font-size:0.9em; color:#666;">您的預期租金</div>
+                        <div class="big-number" style="color:#333;">${rExpected} <span style="font-size:0.5em; color:#666;">元/月</span></div>
+                    </div>
+                </div>
+
+                <div class="result-detail-box">
+                    <p><strong>詳細比對報告：</strong></p>
+                    <table class="detail-table">
+                        <tr>
+                            <td>1. 坪數判定類型</td>
+                            <td>${primaryTypeName} (用於第一關門檻)</td>
+                        </tr>
+                        <tr>
+                            <td>2. 表一收件上限</td>
+                            <td>${primaryCap} 元</td>
+                        </tr>
+                        <tr>
+                            <td>3. 預期租金比對</td>
+                            <td style="color:${isExpectedPassCap ? 'green' : 'red'}">
+                                ${rExpected} ${isExpectedPassCap ? '≦' : '>'} ${primaryCap} (${isExpectedPassCap ? '通過' : '失敗'})
+                            </td>
+                        </tr>
+                        <tr><td colspan="2" style="background:#eee; height:1px; padding:0;"></td></tr>
+                        <tr>
+                            <td>4. Rmax 計算標準</td>
+                            <td>${res.note}</td>
+                        </tr>
+                        <tr>
+                            <td>5. 單位計價 ($P_{ref}$)</td>
+                            <td>${res.pref} 元/坪</td>
+                        </tr>
+                        <tr>
+                            <td>6. 公式計算值</td>
+                            <td>${res.formulaVal} 元</td>
+                        </tr>
+                        <tr>
+                            <td>7. 最終 $R_{max}$</td>
+                            <td>min(${res.formulaVal}, ${res.tableCap}) = <strong>${res.finalRmax} 元</strong></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        `;
+    }
+</script>
+
+</body>
+</html>
